@@ -2,6 +2,7 @@
 
 #include <highs/Highs.h>
 
+#include <algorithm>
 #include <cassert>
 #include <vector>
 
@@ -19,6 +20,14 @@ void optimize_screening_function(double* x_data, double* y_data, int32_t* _n_dat
     // Find all data points relevant for fitting
     while(n_data >= 0 && y_data[n_data] <= y_cutoff)n_data--;
     n_data++; // Use n_data as number of elements
+    // extrapolation needs at least 2 points
+    if(n_data < 2 || x_data[1] <= 0.0)
+    {
+        *_n_data = n_data;
+        std::fill(model, model + n_model, 0.0);
+        model[0] = n_data > 0 ? *std::max_element(y_data, y_data + n_data) : y_cutoff;
+        return;
+    }
 
     double max_exp = n_model == 1 ? 0.0 : std::pow(2.0, n_model - 1);
     double x_pow_range = std::pow(x_data[n_data - 1], max_exp) / std::pow(x_data[1], max_exp);
