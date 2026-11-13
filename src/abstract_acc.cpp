@@ -654,7 +654,7 @@ namespace libheric
     void abstract_acc_context::update_positions(Eigen::Matrix3Xd new_positions)
     {
         // Check if previous quartet class has been consumed
-        if(!this->staging.empty())
+        if(this->is_functional && !this->staging.empty())
         {
             auto atom_quartet = this->staging.get_current_index();
             std::stringstream ss_err;
@@ -677,7 +677,7 @@ namespace libheric
     void abstract_acc_context::update_cell(Eigen::Matrix3d new_cell_mat)
     {
         // Check if previous quartet class has been consumed
-        if(!this->staging.empty())
+        if(this->is_functional && !this->staging.empty())
         {
             auto atom_quartet = this->staging.get_current_index();
             std::stringstream ss_err;

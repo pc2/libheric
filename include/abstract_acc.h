@@ -113,12 +113,12 @@ namespace libheric
             staging_index* get_next_atom_quartet();
             void* mem_pool;
         	static constexpr uint64_t mem_pool_size = 64 * 1024 * 1024; // 64MiB
-            uint64_t n_staging;
-            uint64_t read_idx;
-            uint64_t write_idx;
-            uint64_t eris_allocated_per_shellset;
-            uint32_t am_enc32;
-            staging_index* index_ptr;
+            uint64_t n_staging = 0;
+            uint64_t read_idx = 0;
+            uint64_t write_idx = 0;
+            uint64_t eris_allocated_per_shellset = 0;
+            uint32_t am_enc32 = 0;
+            staging_index* index_ptr = nullptr;
         };
     public:
         abstract_acc_context(const acc_device& acc_dev, 
@@ -179,7 +179,7 @@ namespace libheric
         std::string abcd;
         uint32_t max_shellset_quartets;
         uint32_t cart_size, sph_size;
-        bool is_functional;
+        bool is_functional = false;
         bool is_initialized;
         bool quartet_class_finalizing;
         bool compute_raw_cartesian;
