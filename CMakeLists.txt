@@ -137,7 +137,7 @@ target_link_libraries(libheric PUBLIC ${LIBHERIC_PUBLIC_LIBS})
 target_link_libraries(libheric PRIVATE ${LIBHERIC_PRIVATE_LIBS})
 
 set_property(TARGET libheric PROPERTY CXX_STANDARD 20)
-target_compile_options(libheric PUBLIC -march=native)
+target_compile_options(libheric PRIVATE -march=native)
 target_compile_options(libheric PRIVATE ${LIBHERIC_FLAGS})
 
 add_executable(libint_test tests/libint_test.cpp)
@@ -170,6 +170,11 @@ target_include_directories(
         "${CMAKE_CURRENT_BINARY_DIR}/include"
 )
 target_link_libraries(opt_screening_test PUBLIC libheric)
+
+# the tests inline libheric's and libint's SIMD headers, so they must be built for the same ISA as the library
+foreach(tgt libint_test queue_test opt_screening_test)
+    target_compile_options(${tgt} PRIVATE -march=native)
+endforeach()
 
 #add_executable(fortran_interface_test tests/fortran_interface_test.f08)
 #target_include_directories(
