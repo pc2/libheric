@@ -17,6 +17,9 @@ namespace libheric
                         bool compute_raw_cartesian,
                         abstract_acc_context* master_ctx);
         virtual ~hip_acc_context();
+        virtual void set_potential_operator(potential_operator op, double omega, double cutoff_radius,
+                                            double scale_coulomb, double scale_longrange,
+                                            double scale_gaussian) override;
         virtual void set_B_offset(int off_x, int off_y, int off_z) override;
         virtual void set_D_offset(int off_x, int off_y, int off_z) override;
         virtual void set_exponent_ids(int exp_a, int exp_b, int exp_c, int exp_d) override;

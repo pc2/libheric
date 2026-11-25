@@ -74,6 +74,12 @@ namespace libheric
     hip_acc_context::~hip_acc_context()
     {
     }
+    void hip_acc_context::set_potential_operator(potential_operator op, double omega, double cutoff_radius,
+                                                 double scale_coulomb, double scale_longrange,
+                                                 double scale_gaussian)
+    {
+    }
+
     void hip_acc_context::set_B_offset(int off_x, int off_y, int off_z)
     {
     }

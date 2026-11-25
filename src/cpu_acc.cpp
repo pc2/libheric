@@ -70,7 +70,7 @@ namespace libheric
                mem_available - cpu_acc_context::libint_size() > mem_available ? 1 : mem_available - cpu_acc_context::libint_size(),
                compute_raw_cartesian,
                master_ctx),
-         boys_eval(4 * MAX_AM),
+         op(potential_operator::invalid),
          libint_params({lparams0}),
          curr_libint_params(&libint_params[0])
     {
@@ -126,9 +126,13 @@ namespace libheric
                + sizeof(libint_parameters) * N_LPARAMS;
     }
 
-    void cpu_acc_context::set_potential_operator(potential_operator op, double op_param)
+    void cpu_acc_context::set_potential_operator(potential_operator op, double omega, double cutoff_radius,
+                                                 double scale_coulomb, double scale_longrange,
+                                                 double scale_gaussian)
     {
-        this->abstract_acc_context::set_potential_operator(op, op_param);
+        this->op = op;
+        this->eval_potential = make_potential_evaluator(op, omega, cutoff_radius, scale_coulomb, scale_longrange,
+                                                        scale_gaussian);
     }
 
     void cpu_acc_context::set_quartet_class(int la, int lb, int lc, int ld)
@@ -136,6 +140,17 @@ namespace libheric
         this->abstract_acc_context::set_quartet_class(la, lb, lc, ld);
         if(this->is_functional)
         {
+            if(!this->eval_potential)
+            {
+                std::stringstream ss_err;
+                ss_err << MESSAGE_TYPE::ERROR << " cpu_acc_context: no evaluator for potential operator "
+                       << int(this->op) << ", is it set and implemented?\n";
+                *logger << ss_err.str() << std::flush;
+                if(logger != &std::cout)std::cout << ss_err.str() << std::flush;
+                this->is_functional = false;
+                return;
+            }
+            this->eval_potential->set_quartet_class(la, lb, lc, ld);
             this->libint_input_am = this->am;
             this->libint_input_am.make_libint_canonical();
             engine_eval = libheric_libint2_build_eri[libint_input_am.a()][libint_input_am.b()][libint_input_am.c()][libint_input_am.d()];
@@ -339,9 +354,6 @@ namespace libheric
         this->curr_libint_params->oo2ze = 0.5 * this->ooc;
         this->curr_libint_params->roz = this->rho * ooz;
         this->curr_libint_params->roe = this->rho * ooe;
-        this->curr_libint_params->oor = 1.0 / rho;
-        if(op == potential_operator::short_range)
-            this->curr_libint_params->op_param = this->op_param / std::sqrt(this->rho + this->op_param * this->op_param);
         if constexpr (DEBUG_PRINT)
         {
             double c1 = this->sim_box.coefficients[this->coeff_off(0) + exp_a];
@@ -368,7 +380,7 @@ namespace libheric
         auto W = (this->zeta * this->P + this->eta * QQ) * this->ooc;
         auto WP = W - this->P;
         auto WQ = W - QQ;
-        auto PQQ2 = PQQ.dot(PQQ);
+        this->PQQ2 = PQQ.dot(PQQ);
 
         this->curr_libint_params->WP_x = WP(0);
         this->curr_libint_params->WP_y = WP(1);
@@ -378,7 +390,6 @@ namespace libheric
         this->curr_libint_params->WQ_y = WQ(1);
         this->curr_libint_params->WQ_z = WQ(2);
 
-        this->curr_libint_params->rhopq2 = this->rho * PQQ2;
         if constexpr (DEBUG_PRINT)
         {
             *logger << "Q_off = (" << off_x << ", " << off_y << ", " << off_z
@@ -393,27 +404,7 @@ namespace libheric
     {
         this->curr_atom_quartet->prims_requested++;
         this->curr_shellset_count++;
-        if(op == potential_operator::coulomb)
-        {
-            this->boys_eval.eval(&(this->curr_libint_params->G[0]), this->curr_libint_params->rhopq2, this->total_am);
-            for(uint32_t am_idx = 0;am_idx <= this->total_am;am_idx++)
-                this->curr_libint_params->G[am_idx] *= this->prefactor * two_pi * this->curr_libint_params->oor;
-        }
-        else if(op == potential_operator::short_range)
-        {
-            this->boys_eval.eval(&(this->curr_libint_params->G[0]), this->curr_libint_params->rhopq2, this->total_am);
-            double theta = this->curr_libint_params->op_param;  
-            double theta2 = theta * theta;
-            boys_eval.eval(&(G_buffer[0]), theta2 * this->curr_libint_params->rhopq2, this->total_am);
-            double scale = theta;
-            for(uint32_t am_idx = 0;am_idx <= this->total_am;am_idx++)
-            {
-                this->curr_libint_params->G[am_idx] -= scale * this->G_buffer[am_idx];
-                this->curr_libint_params->G[am_idx] *= this->prefactor * two_pi * this->curr_libint_params->oor;
-                scale *= theta2;
-            }
-             
-        }
+        this->eval_potential->evaluate(&(this->curr_libint_params->G[0]), this->rho, this->PQQ2, this->prefactor);
         if constexpr (DEBUG_PRINT)
         {
             *logger << *curr_libint_params << "\n\n";
@@ -1379,9 +1370,6 @@ namespace libheric
            << ",\nroz = " << lp.roz
            << ", roe = " << lp.roe
            << ", rho = " << lp.rho
-           << ",\noor = " << lp.oor
-           << ", op_param = " << lp.op_param
-           << ", rhopq2 = " << lp.rhopq2
            << ",\nG = { ";
         for(uint32_t g = 0;g < 4 * MAX_AM + 1;g++)
             os << lp.G[g] << (g == 4 * MAX_AM ? " }}" : ", ");

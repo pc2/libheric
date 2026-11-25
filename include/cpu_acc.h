@@ -3,7 +3,9 @@
 
 #include <abstract_acc.h>
 #include <math_util.h>
+#include <potential_evaluator.h>
 
+#include <cstddef>
 #include <queue>
 #include <vector>
 
@@ -25,7 +27,9 @@ namespace libheric
                         abstract_acc_context* master_ctx);
         virtual ~cpu_acc_context();
        
-        virtual void set_potential_operator(potential_operator op, double op_param) override; 
+        virtual void set_potential_operator(potential_operator op, double omega, double cutoff_radius,
+                                            double scale_coulomb, double scale_longrange,
+                                            double scale_gaussian) override;
         virtual void set_quartet_class(int la, int lb, int lc, int ld) override;
         virtual void set_atom_ids(int atom_a, int atom_b, int atom_c, int atom_d) override;
         virtual void set_shell_ids(int shl_a, int shl_b, int shl_c, int shl_d) override;
@@ -61,10 +65,8 @@ namespace libheric
             double QC_x, QC_y, QC_z;
             double oo2z, oo2e, oo2ze;
             double roz, roe, rho;
-            double oor, op_param;
             // These parameters change in every invocation of submit_peri, 
             // so they do not need to be copied
-            double rhopq2;
             double WP_x, WP_y, WP_z;
             double WQ_x, WQ_y, WQ_z;
             double G[4 * MAX_AM + 1];
@@ -76,7 +78,8 @@ namespace libheric
         void submit_contracted(uint64_t n_contr);
         void flush_engine(uint32_t eng_id);
     private:
-        libint2::FmEval_Chebyshev7<double> boys_eval;
+        potential_operator op;
+        std::unique_ptr<potential_evaluator> eval_potential;
         std::function<void(Libint_eri_t*)> engine_eval;
         am_container libint_input_am, libint_output_am;
 
@@ -87,13 +90,11 @@ namespace libheric
             .QC_x=0.0, .QC_y=0.0, .QC_z = 0.0, 
             .oo2z=0.0, .oo2e=0.0, .oo2ze = 0.0, 
             .roz=0.0,  .roe=0.0,  .rho = 0.0, 
-            .oor=0.0,  .op_param = 0.0,
-            .rhopq2 = 0.0,
             .WP_x=0.0, .WP_y=0.0, .WP_z = 0.0, 
             .WQ_x=0.0, .WQ_y=0.0, .WQ_z = 0.0, 
             .G = {0.0}
         };
-        static constexpr uint32_t LIBINT_PARAMETERS_COPY_BYTES = sizeof(libint_parameters) - (1 + 3 + 3 + 4 * MAX_AM + 1) * sizeof(double);
+        static constexpr uint32_t LIBINT_PARAMETERS_COPY_BYTES = offsetof(libint_parameters, WP_x);
       
         // Engine i has max_contr = 2^i
         static constexpr uint32_t N_ENGINES = 4;
@@ -107,7 +108,7 @@ namespace libheric
         Eigen::Vector3d A, B, C, D, BB, DD;
         Eigen::Vector3d P, Q;
         double zeta, eta, chi, ooc, rho;
-        double ABB2, CDD2;
+        double ABB2, CDD2, PQQ2;
         double norm_prod, coeff_prod, prefactor;
 
         abstract_acc_context::staging_index* curr_atom_quartet;
@@ -116,7 +117,6 @@ namespace libheric
         double* curr_pmax_ptr;
         uint64_t curr_shellset_count;
 
-        double G_buffer[4 * MAX_AM + 1];
         double t_libint;
 
 

@@ -131,7 +131,9 @@ namespace libheric
         virtual ~abstract_acc_context();
 		bool functional();
 
-        virtual void set_potential_operator(potential_operator op, double op_param);
+        virtual void set_potential_operator(potential_operator op, double omega, double cutoff_radius,
+                                            double scale_coulomb, double scale_longrange,
+                                            double scale_gaussian) = 0;
         virtual void set_quartet_class(int la, int lb, int lc, int ld);
         virtual void set_atom_ids(int atom_a, int atom_b, int atom_c, int atom_d);
         virtual void set_set_ids(int set_a, int set_b, int set_c, int set_d, double pmax);
@@ -160,8 +162,6 @@ namespace libheric
         uint32_t ctx_id;
         std::ostream* logger;
 
-        potential_operator op;
-        double op_param;
         am_container am;
         uint32_t total_am;
         uint8_t input_perm;

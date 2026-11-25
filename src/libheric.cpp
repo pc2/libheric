@@ -164,11 +164,13 @@ bool accelerator_context_is_functional(void* ctx)
 	return acc_ctx->functional();
 }
 
-void accelerator_context_set_potential_operator(void* ctx, int op_id, double op_param)
+void accelerator_context_set_potential_operator(void* ctx, int op_id, double omega, double cutoff_radius,
+                                                double scale_coulomb, double scale_longrange,
+                                                double scale_gaussian)
 {
     libheric::abstract_acc_context* acc_ctx = (libheric::abstract_acc_context*)ctx;
     libheric::potential_operator op = libheric::op_table.contains(op_id) ? libheric::op_table[op_id] : libheric::potential_operator::invalid; 
-    acc_ctx->set_potential_operator(op, op_param); 
+    acc_ctx->set_potential_operator(op, omega, cutoff_radius, scale_coulomb, scale_longrange, scale_gaussian); 
 }
 
 void accelerator_context_set_quartet_class(void* ctx, uint32_t la, uint32_t lb, uint32_t lc, uint32_t ld)
@@ -276,67 +278,67 @@ void accelerator_context_update_cell(void* ctx, double* raw_cell_mat)
    acc_ctx->update_cell(cell_mat);
 }
 
-void compute_single_quartet(int op_id, double op_param, uint32_t la, uint32_t lb, uint32_t lc, uint32_t ld,
-                            double* pos_A, double* pos_B, double* pos_C, double* pos_D, 
-                            double alpha, double beta, double gamma, double delta, double* quartet)
-{
-    Eigen::Map<Eigen::Vector3d> A(pos_A, 3), B(pos_B, 3), C(pos_C, 3), D(pos_D, 3);
-    auto cell_mat = Eigen::Matrix3d::Zero();
-    Eigen::Matrix3Xd positions(3, 4);
-    for(uint32_t i = 0;i < 3;i++)
-    {
-        positions(i, 0) = pos_A[i];
-        positions(i, 1) = pos_B[i];
-        positions(i, 2) = pos_C[i];
-        positions(i, 3) = pos_D[i];
-    }
-    std::vector<int> kinds({0, 1, 2, 3});
-    std::vector<double> exponents;
-    std::vector<double> coefficients;
-    std::vector<int> kind_nset;
-    std::vector<int> set_nexp;
-    std::vector<int> set_nshl;
-    double exps[4] = {alpha, beta, gamma, delta};
-
-
-    for(int l = 0;l <= libheric::MAX_AM;l++)
-    {
-        for(int i = 0;i < 4;i++)
-        {
-            kind_nset.push_back(1);
-            exponents.push_back(exps[i]);
-            coefficients.push_back(1.0);
-            set_nexp.push_back(1);
-            set_nshl.push_back(1);
-        }
-    }
-
-    libheric::simulation_box sim_box(cell_mat, positions, kinds, exponents, coefficients,
-                                     kind_nset, set_nexp, set_nshl, 1, 4, libheric::MAX_AM, 4);
-    libheric::acc_device dev;
-    libheric::cpu_acc_context* acc = new libheric::cpu_acc_context(dev, sim_box, -1, 128 * 1024 * 1024, false, nullptr);
-    accelerator_context_set_potential_operator(acc, op_id, op_param); 
-    accelerator_context_set_quartet_class(acc, la, lb, lc, ld);
-    accelerator_context_set_atom_ids(acc, 0u, 1u, 2u, 3u);
-    accelerator_context_set_set_ids(acc, 0u, 0u, 0u, 0u, 0.0); 
-    accelerator_context_set_shell_ids(acc, 0u, 0u, 0u, 0u); 
-    accelerator_context_set_B_offset(acc, 0u, 0u, 0u); 
-    accelerator_context_set_D_offset(acc, 0u, 0u, 0u); 
-    accelerator_context_set_exponent_ids(acc, 0u, 0u, 0u, 0u); 
-    accelerator_context_set_Q_offset(acc, 0u, 0u, 0u); 
-    accelerator_context_submit_peri(acc);
-    accelerator_context_finish_quartet_class(acc);
-
-    int quartet_id[4];
-    double* integral_buffer;
-    uint8_t* shellset_ids;
-    int64_t n_shellset_quartets, eris_allocated_per_shellset;
-    internal_accelerator_context_get_next_staged_atom_quartet(acc, quartet_id, (void**)&integral_buffer, (void**)&shellset_ids, 
-                                                              &n_shellset_quartets, &eris_allocated_per_shellset);
-    size_t n_eris = libheric::nso[la] * libheric::nso[lb] * libheric::nso[lc] * libheric::nso[ld];
-    std::copy(integral_buffer, integral_buffer + n_eris, quartet);
-    delete acc; 
-}
+// void compute_single_quartet(int op_id, double op_param, uint32_t la, uint32_t lb, uint32_t lc, uint32_t ld,
+//                             double* pos_A, double* pos_B, double* pos_C, double* pos_D, 
+//                             double alpha, double beta, double gamma, double delta, double* quartet)
+// {
+//     Eigen::Map<Eigen::Vector3d> A(pos_A, 3), B(pos_B, 3), C(pos_C, 3), D(pos_D, 3);
+//     auto cell_mat = Eigen::Matrix3d::Zero();
+//     Eigen::Matrix3Xd positions(3, 4);
+//     for(uint32_t i = 0;i < 3;i++)
+//     {
+//         positions(i, 0) = pos_A[i];
+//         positions(i, 1) = pos_B[i];
+//         positions(i, 2) = pos_C[i];
+//         positions(i, 3) = pos_D[i];
+//     }
+//     std::vector<int> kinds({0, 1, 2, 3});
+//     std::vector<double> exponents;
+//     std::vector<double> coefficients;
+//     std::vector<int> kind_nset;
+//     std::vector<int> set_nexp;
+//     std::vector<int> set_nshl;
+//     double exps[4] = {alpha, beta, gamma, delta};
+// 
+// 
+//     for(int l = 0;l <= libheric::MAX_AM;l++)
+//     {
+//         for(int i = 0;i < 4;i++)
+//         {
+//             kind_nset.push_back(1);
+//             exponents.push_back(exps[i]);
+//             coefficients.push_back(1.0);
+//             set_nexp.push_back(1);
+//             set_nshl.push_back(1);
+//         }
+//     }
+// 
+//     libheric::simulation_box sim_box(cell_mat, positions, kinds, exponents, coefficients,
+//                                      kind_nset, set_nexp, set_nshl, 1, 4, libheric::MAX_AM, 4);
+//     libheric::acc_device dev;
+//     libheric::cpu_acc_context* acc = new libheric::cpu_acc_context(dev, sim_box, -1, 128 * 1024 * 1024, false, nullptr);
+//     accelerator_context_set_potential_operator(acc, op_id, op_param); 
+//     accelerator_context_set_quartet_class(acc, la, lb, lc, ld);
+//     accelerator_context_set_atom_ids(acc, 0u, 1u, 2u, 3u);
+//     accelerator_context_set_set_ids(acc, 0u, 0u, 0u, 0u, 0.0); 
+//     accelerator_context_set_shell_ids(acc, 0u, 0u, 0u, 0u); 
+//     accelerator_context_set_B_offset(acc, 0u, 0u, 0u); 
+//     accelerator_context_set_D_offset(acc, 0u, 0u, 0u); 
+//     accelerator_context_set_exponent_ids(acc, 0u, 0u, 0u, 0u); 
+//     accelerator_context_set_Q_offset(acc, 0u, 0u, 0u); 
+//     accelerator_context_submit_peri(acc);
+//     accelerator_context_finish_quartet_class(acc);
+// 
+//     int quartet_id[4];
+//     double* integral_buffer;
+//     uint8_t* shellset_ids;
+//     int64_t n_shellset_quartets, eris_allocated_per_shellset;
+//     internal_accelerator_context_get_next_staged_atom_quartet(acc, quartet_id, (void**)&integral_buffer, (void**)&shellset_ids, 
+//                                                               &n_shellset_quartets, &eris_allocated_per_shellset);
+//     size_t n_eris = libheric::nso[la] * libheric::nso[lb] * libheric::nso[lc] * libheric::nso[ld];
+//     std::copy(integral_buffer, integral_buffer + n_eris, quartet);
+//     delete acc; 
+// }
 
 void flush_logger()
 {

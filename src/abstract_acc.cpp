@@ -37,8 +37,6 @@ namespace libheric
           sim_box(_sim_box),
           ctx_id(ctx_id),
           logger(get_logger(ctx_id)),
-          op(potential_operator::invalid),
-          op_param(0.0),
           compute_raw_cartesian(compute_raw_cartesian),
           transform(compute_raw_cartesian),
           staging(),
@@ -452,24 +450,10 @@ namespace libheric
 
 	bool abstract_acc_context::functional(){return this->is_functional;}
 
-    void abstract_acc_context::set_potential_operator(potential_operator op, double op_param)
-    {
-        this->op = op;
-        this->op_param = op_param;
-    }
-
     void abstract_acc_context::set_quartet_class(int la, int lb, int lc, int ld)
     {
         this->is_functional = false;
 
-        if(this->op == potential_operator::invalid)
-        {
-            std::stringstream ss_err;
-            ss_err << MESSAGE_TYPE::ERROR << " Invalid potential operator set, forgot to set it?\n";
-            *logger << ss_err.str() << std::flush;
-            if(logger != &std::cout)std::cout << ss_err.str() << std::flush;
-            return;
-        }
         if(la < 0 || la > MAX_AM || 
            lb < 0 || lb > MAX_AM || 
            lc < 0 || lc > MAX_AM ||

@@ -123,12 +123,13 @@ MODULE libheric_interface
          IMPORT C_PTR, C_BOOL
          TYPE(C_PTR), VALUE     :: ctx
       END FUNCTION
-      SUBROUTINE accelerator_context_set_potential_operator(ctx, op_id, op_param) &
+      SUBROUTINE accelerator_context_set_potential_operator(ctx, op_id, omega, cutoff_radius, &
+                                                            scale_coulomb, scale_longrange, scale_gaussian) &
               bind(C, name="accelerator_context_set_potential_operator")
          IMPORT C_PTR, C_INT, C_DOUBLE
          TYPE(C_PTR), VALUE     :: ctx
          INTEGER(C_INT), VALUE  :: op_id
-         REAL(C_DOUBLE), VALUE  :: op_param
+         REAL(C_DOUBLE), VALUE  :: omega, cutoff_radius, scale_coulomb, scale_longrange, scale_gaussian
       END SUBROUTINE
       SUBROUTINE accelerator_context_set_quartet_class(ctx, la, lb, lc, ld) bind(C, name="accelerator_context_set_quartet_class")
          IMPORT C_PTR, C_INT
@@ -223,17 +224,17 @@ MODULE libheric_interface
          TYPE(C_PTR), VALUE    :: ctx
          REAL(C_DOUBLE)        :: raw_cell_mat
       END SUBROUTINE
-      SUBROUTINE compute_single_quartet(op_id, op_param, la, lb, lc, ld, pos_A, pos_B, pos_C, pos_D, &
-                                        alpha, beta, gamma, delta, quartet) &
-              bind(C, name="compute_single_quartet")
-         IMPORT C_INT, C_DOUBLE
-         INTEGER(C_INT), VALUE :: op_id
-         REAL(C_DOUBLE), VALUE :: op_param
-         INTEGER(C_INT), VALUE :: la, lb, lc, ld
-         REAL(C_DOUBLE)        :: pos_A, pos_B, pos_C, pos_D
-         REAL(C_DOUBLE), VALUE :: alpha, beta, gamma, delta
-         REAL(C_DOUBLE)        :: quartet
-      END SUBROUTINE
+!      SUBROUTINE compute_single_quartet(op_id, op_param, la, lb, lc, ld, pos_A, pos_B, pos_C, pos_D, &
+!                                        alpha, beta, gamma, delta, quartet) &
+!              bind(C, name="compute_single_quartet")
+!         IMPORT C_INT, C_DOUBLE
+!         INTEGER(C_INT), VALUE :: op_id
+!         REAL(C_DOUBLE), VALUE :: op_param
+!         INTEGER(C_INT), VALUE :: la, lb, lc, ld
+!         REAL(C_DOUBLE)        :: pos_A, pos_B, pos_C, pos_D
+!         REAL(C_DOUBLE), VALUE :: alpha, beta, gamma, delta
+!         REAL(C_DOUBLE)        :: quartet
+!      END SUBROUTINE
       SUBROUTINE optimize_screening_function(x_data, y_data, n_data, y_cutoff, model, n_model) &
               bind(C, name="optimize_screening_function")
          IMPORT C_DOUBLE, C_INT

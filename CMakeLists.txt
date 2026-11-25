@@ -84,6 +84,7 @@ add_library(
         src/util.cpp include/util.h
         src/rys_reference.cpp include/rys_reference.h
         src/optimize.cpp include/optimize.h
+        src/potential_evaluator.cpp include/potential_evaluator.h
         include/fortran_interface.f08
 )
 target_compile_options(libheric PRIVATE
