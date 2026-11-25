@@ -75,8 +75,6 @@ namespace libheric
             {{"VCK5000","XRT","eri_aie"}, alloc_acc_context<xrt_acc_context>},
             {{"CPU", "CPU", "libint"}, alloc_acc_context<cpu_acc_context>}
         };
-    // The keys match the CP2K constants do_potential_* in input_constants.F
-    static std::map<int, potential_operator> op_table = {{1, potential_operator::coulomb}, {2, potential_operator::short_range}};
 }
 //FORTRAN Interface
 extern "C" {
@@ -169,8 +167,8 @@ void accelerator_context_set_potential_operator(void* ctx, int op_id, double ome
                                                 double scale_gaussian)
 {
     libheric::abstract_acc_context* acc_ctx = (libheric::abstract_acc_context*)ctx;
-    libheric::potential_operator op = libheric::op_table.contains(op_id) ? libheric::op_table[op_id] : libheric::potential_operator::invalid; 
-    acc_ctx->set_potential_operator(op, omega, cutoff_radius, scale_coulomb, scale_longrange, scale_gaussian); 
+    acc_ctx->set_potential_operator(static_cast<libheric::potential_operator>(op_id), omega, cutoff_radius,
+                                    scale_coulomb, scale_longrange, scale_gaussian);
 }
 
 void accelerator_context_set_quartet_class(void* ctx, uint32_t la, uint32_t lb, uint32_t lc, uint32_t ld)

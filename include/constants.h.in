@@ -35,11 +35,12 @@ namespace libheric {
     constexpr double two_pi_52 = 2.0*std::pow(std::numbers::pi, 5.0/2.0);
     constexpr double dfac[spdf.size()] = {1.0, 1.0, 2.0, 3.0, 8.0, 15.0, 48.0, 105.0, 384.0, 945.0};
 
-    enum class potential_operator
+    // The values match the CP2K constants do_potential_* in input_constants.F
+    enum class potential_operator : int
     {
-        invalid,
-        coulomb,
-        short_range
+        invalid = 0,
+        coulomb = 1,
+        short_range = 2
     };
 
 
