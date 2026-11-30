@@ -125,6 +125,8 @@ namespace libheric
                              const simulation_box& sim_box,
                              uint32_t ctx_id,
                              uint64_t mem_available,
+                             double eps_schwarz,
+                             double eps_storage_scaling,
                              bool compute_raw_cartesian,
                              abstract_acc_context* master_ctx);
         
@@ -175,6 +177,7 @@ namespace libheric
         Eigen::Vector4i coeff_off;
         std::array<uint8_t, 8> shellset_id;
         double pmax;
+        double eps_schwarz, eps_storage_scaling;
         
         std::string abcd;
         uint32_t max_shellset_quartets;

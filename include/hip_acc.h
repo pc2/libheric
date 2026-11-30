@@ -14,6 +14,8 @@ namespace libheric
                         const simulation_box& sim_box,
                         uint32_t num_contexts,
                         uint64_t mem_available,
+                        double eps_schwarz,
+                        double eps_storage_scaling,
                         bool compute_raw_cartesian,
                         abstract_acc_context* master_ctx);
         virtual ~hip_acc_context();

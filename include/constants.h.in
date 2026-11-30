@@ -40,7 +40,14 @@ namespace libheric {
     {
         invalid = 0,
         coulomb = 1,
-        short_range = 2
+        short_range = 2,
+        long_range = 3,
+        mix_cl = 4,
+        gaussian = 5,
+        mix_lg = 6,
+        // potential_id = 7,
+        truncated = 8,
+        mix_cl_trunc = 9
     };
 
 

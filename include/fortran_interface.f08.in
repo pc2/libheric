@@ -84,6 +84,8 @@ MODULE libheric_interface
                                             packed_device, &
                                             num_contexts, &
                                             mem_available, &
+                                            eps_schwarz, &
+                                            eps_storage_scaling, &
                                             compute_raw_cartesian, &
                                             raw_cell_mat, &
                                             raw_positions, raw_kinds,         num_positions, &
@@ -98,6 +100,8 @@ MODULE libheric_interface
          CHARACTER(kind=C_CHAR)      :: packed_device(*)
          INTEGER(C_INT), VALUE       :: num_contexts
          INTEGER(C_LONG_LONG), VALUE :: mem_available 
+         REAL(C_DOUBLE), VALUE       :: eps_schwarz
+         REAL(C_DOUBLE), VALUE       :: eps_storage_scaling
          LOGICAL(C_BOOL), VALUE      :: compute_raw_cartesian
          REAL(C_DOUBLE)              :: raw_cell_mat
          REAL(C_DOUBLE)              :: raw_positions
@@ -171,7 +175,7 @@ MODULE libheric_interface
          IMPORT C_PTR, C_INT, C_DOUBLE
          TYPE(C_PTR), VALUE     :: ctx
          INTEGER(C_INT), VALUE  :: set_a, set_b, set_c, set_d
-         REAL(C_DOUBLE)         :: pmax 
+         REAL(C_DOUBLE), VALUE  :: pmax
       END SUBROUTINE
       SUBROUTINE accelerator_context_set_shell_ids(ctx, shl_a, shl_b, shl_c, shl_d) &
               bind(C, name="accelerator_context_set_shell_ids")
@@ -367,6 +371,8 @@ CONTAINS
     SUBROUTINE create_accelerator_contexts(ctx_handles, dev, &
                                            num_contexts, &
                                            mem_available, &
+                                           eps_schwarz, &
+                                           eps_storage_scaling, &
                                            compute_raw_cartesian, &
                                            cell_mat, &
                                            positions, kinds,         &
@@ -379,6 +385,8 @@ CONTAINS
         TYPE(acc_device), INTENT(IN)                                            :: dev
         INTEGER(C_INT),                                             INTENT(IN)  :: num_contexts
         INTEGER(C_LONG_LONG),                                       INTENT(IN)  :: mem_available
+        REAL(C_DOUBLE),                                             INTENT(IN)  :: eps_schwarz
+        REAL(C_DOUBLE),                                             INTENT(IN)  :: eps_storage_scaling
         LOGICAL(C_BOOL),                                            INTENT(IN)  :: compute_raw_cartesian
         REAL(C_DOUBLE), DIMENSION(3, 3),                            INTENT(IN)  :: cell_mat
         REAL(C_DOUBLE), DIMENSION(:, :),                CONTIGUOUS, INTENT(IN)  :: positions
@@ -396,6 +404,8 @@ CONTAINS
                                         packed_device, &
                                         num_contexts, &
                                         mem_available, &
+                                        eps_schwarz, &
+                                        eps_storage_scaling, &
                                         compute_raw_cartesian, &
                                         cell_mat(1, 1), &
                                         positions(1, 1), kinds(1), SIZE(positions, 2), &

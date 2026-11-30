@@ -51,20 +51,24 @@ namespace libheric
                                             const simulation_box& sim_box,
                                             uint32_t ctx_id,
                                             uint64_t mem_available,
+                                            double eps_schwarz,
+                                            double eps_storage_scaling,
                                             bool compute_raw_cartesian,
                                             abstract_acc_context* master_ctx)
     {
         static_assert(std::is_base_of_v<abstract_acc_context, acc_context_t>, 
                      "Cannot allocate acc_context_t which is not derived from abstract_acc_context!");
         abstract_acc_context* ctx = new acc_context_t(acc_dev, sim_box, ctx_id, mem_available, 
-                                                      compute_raw_cartesian, master_ctx);
+                                                      eps_schwarz, eps_storage_scaling, compute_raw_cartesian, master_ctx);
         return ctx;
     }
 
     static std::map<acc_kind, std::function<abstract_acc_context*(const acc_device& acc_dev, 
                                                                   const simulation_box& sim_box,
                                                                   uint32_t ctx_id,
-                                                                  uint64_t mem_available, 
+                                                                  uint64_t mem_available,
+                                                                  double eps_schwarz,
+                                                                  double eps_storage_scaling,
                                                                   bool compute_raw_cartesian,
                                                                   abstract_acc_context* master_ctx)>> 
         alloc_acc_context_picker = {
@@ -101,6 +105,8 @@ void alloc_accelerator_contexts(void** ctx,
                                 char* packed_device, 
                                 int num_contexts,
                                 long long int mem_available,
+                                double eps_schwarz,
+                                double eps_storage_scaling,
                                 bool compute_raw_cartesian,
                                 double* raw_cell_mat, 
                                 double* raw_positions,   
@@ -131,13 +137,13 @@ void alloc_accelerator_contexts(void** ctx,
                                                    max_sets, num_kinds, l_max, num_positions
                                                );
         *ctx = libheric::alloc_acc_context_picker[dev.kind](dev, sim_box, 0, mem_available, 
-                                                            compute_raw_cartesian, nullptr);
+                                                            eps_schwarz, eps_storage_scaling, compute_raw_cartesian, nullptr);
         libheric::abstract_acc_context* master_ref = (libheric::abstract_acc_context*)*ctx;
         for(int i = 1;i < num_contexts;i++)
         {
             ctx++;
             *ctx = libheric::alloc_acc_context_picker[dev.kind](dev, sim_box, i, mem_available, 
-                                                                compute_raw_cartesian, master_ref); 
+                                                                eps_schwarz, eps_storage_scaling, compute_raw_cartesian, master_ref); 
         }
     }
     else

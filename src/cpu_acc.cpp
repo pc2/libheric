@@ -6,6 +6,8 @@
 #include <util.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -61,13 +63,17 @@ namespace libheric
     cpu_acc_context::cpu_acc_context(const acc_device& acc_dev, 
                                      const simulation_box& sim_box,
                                      uint32_t ctx_id,
-                                     uint64_t mem_available, 
+                                     uint64_t mem_available,
+                                     double eps_schwarz,
+                                     double eps_storage_scaling,
                                      bool compute_raw_cartesian,
                                      abstract_acc_context* master_ctx)
        : abstract_acc_context(
                acc_dev, sim_box, 
                ctx_id,
                mem_available - cpu_acc_context::libint_size() > mem_available ? 1 : mem_available - cpu_acc_context::libint_size(),
+               eps_schwarz,
+               eps_storage_scaling,
                compute_raw_cartesian,
                master_ctx),
          op(potential_operator::invalid),
@@ -749,16 +755,70 @@ namespace libheric
             if(!next_atom_quartet->is_transformed)
             {
                 double t_start = omp_get_wtime();
-                double* cart_eris = (double*) next_atom_quartet->value.first_shellset_data_ptr; 
+                double* cart_eris = (double*) next_atom_quartet->value.first_shellset_data_ptr;
                 double* sph_eris = (double*) next_atom_quartet->value.first_shellset_data_ptr;
+                double* pmax_arr = (double*)byte_add(next_atom_quartet->value.first_shellset_ptr,
+                                                     sizeof(uint64_t) * this->max_shellset_quartets);
+                const double eps_storage = this->eps_schwarz * this->eps_storage_scaling;
                 for(uint64_t q = 0;q < next_atom_quartet->value.n_shellset_quartets;q++,
-                    cart_eris += this->staging.eris_allocated_per_shellset, 
+                    cart_eris += this->staging.eris_allocated_per_shellset,
                     sph_eris += this->sph_size)
                 {
                     transform.apply_transformation(this->transform, cart_eris, sph_eris);
+                    double pmax_q = pmax_arr[q];
+                    double spherical_estimate = 0.0;
+                    for(uint64_t i = 0;i < this->sph_size;i++)
+                        spherical_estimate = std::max(spherical_estimate, std::fabs(sph_eris[i]));
+                    // drop shellsets that do not survive the rounding (everything rounds to zero)
+                    if(eps_storage > 0.0)
+                    {
+                        bool all_zero = spherical_estimate * pmax_q <= eps_storage;
+                        if constexpr (DEBUG_PRINT) *logger << "Rounding shellset " << (*next_atom_quartet->value.first_shellset_ptr)[q]
+                                                           << " : estimate = " << spherical_estimate << ", pmax = " << pmax_q
+                                                           << ", eps_storage = " << eps_storage << " -> "
+                                                           << (all_zero ? "DROPPED" : "KEPT") << '\n';
+                        for(uint64_t i = 0;i < this->sph_size;i++)
+                        {
+                            double v = sph_eris[i] * pmax_q;
+                            double rounded_v = std::round(v / eps_storage) * eps_storage / pmax_q;
+                            sph_eris[i] = std::fabs(v) > eps_storage ? rounded_v : 0.0;
+                        }
+                        if(all_zero)pmax_arr[q] = -1.0;
+                    }
+                }
+                if(eps_storage > 0.0)
+                {
+                    // drop screened shellsets;
+                    uint8_t* shellset_arr = (uint8_t*)next_atom_quartet->value.first_shellset_ptr;
+                    double* sph_base = (double*)next_atom_quartet->value.first_shellset_data_ptr;
+                    const uint64_t shellset_idx_size = next_atom_quartet->value.first_shellset_ptr->size();
+                    uint64_t write_idx = 0;
+                    uint64_t n_before_screening = next_atom_quartet->value.n_shellset_quartets;
+                    for(uint64_t q = 0;q < next_atom_quartet->value.n_shellset_quartets;q++)
+                    {
+                        if(pmax_arr[q] < 0.0)
+                        {
+                            if constexpr (DEBUG_PRINT) *logger << "Post-screened shellset " << (*next_atom_quartet->value.first_shellset_ptr)[q] << '\n';
+                            continue;
+                        }
+                        if(write_idx != q)
+                        {
+                            std::memcpy(shellset_arr + write_idx * shellset_idx_size, shellset_arr + q * shellset_idx_size, shellset_idx_size);
+                            pmax_arr[write_idx] = pmax_arr[q];
+                            std::memcpy(sph_base + write_idx * this->sph_size, sph_base + q * this->sph_size, this->sph_size * sizeof(double));
+                        }
+                        write_idx++;
+                    }
+                    if constexpr (DEBUG_PRINT) *logger << "Post-screening kept " << write_idx << " of " << n_before_screening << " shellsets\n";
+                    next_atom_quartet->value.n_shellset_quartets = write_idx;
                 }
                 double t_stop = omp_get_wtime();
                 if constexpr (LOG_PRINT) *logger << "Transformation took: " << t_stop - t_start << " seconds\n";
+                if constexpr (LOG_PRINT) *logger << "Atom quartet (" << next_atom_quartet->key[0] << ", " << next_atom_quartet->key[1]
+                        << "|" << next_atom_quartet->key[2] << ", " << next_atom_quartet->key[3]
+                        << ") staged: prims_requested = " << next_atom_quartet->prims_requested
+                        << ", prims_computed = " << next_atom_quartet->prims_computed
+                        << ", n_shellset_quartets = " << next_atom_quartet->value.n_shellset_quartets << '\n';
             }
             
             next_atom_quartet->eris_allocated_per_shellset = this->compute_raw_cartesian ? this->cart_size : this->sph_size; // A bit hacky 
@@ -789,6 +849,7 @@ namespace libheric
             
             // Not screened
             if(next_atom_quartet->value.n_shellset_quartets != 0)return next_atom_quartet;
+            if constexpr (DEBUG_PRINT) *logger << "Atom quartet fully screened away during transformation\n";
         }
 
         return nullptr;
