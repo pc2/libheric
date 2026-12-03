@@ -777,13 +777,18 @@ namespace libheric
                                                            << " : estimate = " << spherical_estimate << ", pmax = " << pmax_q
                                                            << ", eps_storage = " << eps_storage << " -> "
                                                            << (all_zero ? "DROPPED" : "KEPT") << '\n';
-                        for(uint64_t i = 0;i < this->sph_size;i++)
-                        {
-                            double v = sph_eris[i] * pmax_q;
-                            double rounded_v = std::round(v / eps_storage) * eps_storage / pmax_q;
-                            sph_eris[i] = std::fabs(v) > eps_storage ? rounded_v : 0.0;
-                        }
+                        // dropped shellset if completely below rounding threshold 
                         if(all_zero)pmax_arr[q] = -1.0;
+                        else
+                        {
+                            for(uint64_t i = 0;i < this->sph_size;i++)
+                            {
+                                // Same rounding as in CP2K 
+                                double v = sph_eris[i] * pmax_q;
+                                double rounded_v = std::round(v / eps_storage) * eps_storage / pmax_q;
+                                sph_eris[i] = std::fabs(v) > eps_storage ? rounded_v : 0.0;
+                            }
+                        }
                     }
                 }
                 if(eps_storage > 0.0)
