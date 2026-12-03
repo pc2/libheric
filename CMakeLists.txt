@@ -23,7 +23,6 @@ find_package(OpenMP REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(libint2 REQUIRED)
 find_package(vectorclass REQUIRED)
-find_package(HiGHS REQUIRED)
 #pkg_search_module(hwloc REQUIRED IMPORTED_TARGET hwloc)
 
 
@@ -83,7 +82,6 @@ add_library(
         src/simulation_box.cpp include/simulation_box.h
         src/util.cpp include/util.h
         src/rys_reference.cpp include/rys_reference.h
-        src/optimize.cpp include/optimize.h
         src/potential_evaluator.cpp include/potential_evaluator.h
         include/fortran_interface.f08
 )
@@ -103,7 +101,6 @@ set(LIBHERIC_FLAGS "-DEIGEN_DONT_PARALLELIZE")
 set(LIBHERIC_PUBLIC_LIBS "")
 set(LIBHERIC_PRIVATE_LIBS "")
 list(APPEND LIBHERIC_PUBLIC_LIBS OpenMP::OpenMP_CXX)
-list(APPEND LIBHERIC_PRIVATE_LIBS highs::highs)
 list(APPEND LIBHERIC_PRIVATE_LIBS Eigen3::Eigen)
 list(APPEND LIBHERIC_PRIVATE_LIBS vectorclass)
 list(APPEND LIBHERIC_PRIVATE_LIBS Libint2::int-static)
@@ -164,16 +161,18 @@ target_include_directories(
 )
 target_link_libraries(queue_test PUBLIC libheric vectorclass Eigen3::Eigen)
 
-add_executable(opt_screening_test tests/opt_screening_test.cpp)
-target_include_directories(
-    opt_screening_test 
-    PRIVATE 
-        "${CMAKE_CURRENT_BINARY_DIR}/include"
-)
-target_link_libraries(opt_screening_test PUBLIC libheric)
+# opt_screening_test needs optimize_screening_function from src/optimize.cpp, which is no longer built
+# (it was the only user of HiGHS, and the screening-function optimisation is not used by CP2K).
+#add_executable(opt_screening_test tests/opt_screening_test.cpp)
+#target_include_directories(
+#    opt_screening_test 
+#    PRIVATE 
+#        "${CMAKE_CURRENT_BINARY_DIR}/include"
+#)
+#target_link_libraries(opt_screening_test PUBLIC libheric)
 
 # the tests inline libheric's and libint's SIMD headers, so they must be built for the same ISA as the library
-foreach(tgt libint_test queue_test opt_screening_test)
+foreach(tgt libint_test queue_test)
     target_compile_options(${tgt} PRIVATE -march=native)
 endforeach()
 
